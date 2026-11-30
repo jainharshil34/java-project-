@@ -140,12 +140,14 @@
         const authSubtitle = document.getElementById('auth-subtitle');
         const portalIcon = document.getElementById('portal-icon');
         const quickFillButtons = document.getElementById('quick-fill-buttons');
+        let currentPortal = 'CITIZEN';
 
         function setPortalTab(activeTab) {
             [tabCitizen, tabStaff, tabRegister].forEach(t => t.classList.remove('active'));
             activeTab.classList.add('active');
 
             if (activeTab === tabCitizen) {
+                currentPortal = 'CITIZEN';
                 loginForm.style.display = 'block';
                 registerForm.style.display = 'none';
                 portalIcon.innerText = '👤';
@@ -155,6 +157,7 @@
                     <button type="button" class="btn btn-secondary btn-sm" onclick="fillLogin('citizen.demo@civicheat.local', 'Password123!')">👤 Demo Citizen</button>
                 `;
             } else if (activeTab === tabStaff) {
+                currentPortal = 'STAFF';
                 loginForm.style.display = 'block';
                 registerForm.style.display = 'none';
                 portalIcon.innerText = '🏛️';
@@ -196,6 +199,18 @@
                     method: 'POST',
                     body: JSON.stringify({ email, password })
                 });
+
+                const role = res.user && res.user.role;
+                if (currentPortal === 'CITIZEN' && role !== 'CITIZEN') {
+                    clearAuth();
+                    showToast('Admin/Officer accounts cannot sign in via Citizen Login. Use the Dept / Admin tab.', 'error');
+                    return;
+                }
+                if (currentPortal === 'STAFF' && role !== 'ADMIN' && role !== 'OFFICER') {
+                    clearAuth();
+                    showToast('Citizen accounts cannot sign in via Dept / Admin. Use the Citizen Login tab.', 'error');
+                    return;
+                }
 
                 setAuth(res.token, res.user);
                 showToast(`Welcome, ${res.user.fullName}!`, 'success');
