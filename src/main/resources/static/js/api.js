@@ -107,6 +107,9 @@ async function apiFetch(endpoint, options = {}) {
         return await response.text();
     } catch (err) {
         console.error(`API Error [${options.method || 'GET'} ${url}]:`, err);
+        if (err instanceof TypeError && err.message === 'Failed to fetch') {
+            throw new Error('Cannot reach server. Please ensure the Spring Boot app is running and refresh the page.');
+        }
         throw err;
     }
 }
