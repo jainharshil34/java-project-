@@ -39,3 +39,8 @@ Thumbs.db
 uploads/
 test-uploads/
 *.log
+
+### Vaadin Generated ###
+src/main/frontend/generated/
+node_modules/
+vite.generated.ts

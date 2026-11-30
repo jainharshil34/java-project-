@@ -111,36 +111,53 @@ public class DevDataSeeder implements CommandLineRunner {
         // 2. Fetch or create departments
         Map<IssueCategory, Department> deptMap = getOrCreateDepartments();
 
-        // 3. Define 6 dense cluster centers to form realistic hotspots
+        // 3. Define multi-zone & multi-city cluster centers so the heatmap covers wide regions
         double centerLat = properties.getSeeder().getCenterLat();
         double centerLng = properties.getSeeder().getCenterLng();
 
         double[][] clusterCenters = {
-                {centerLat, centerLng},                               // Downtown Central
-                {centerLat + 0.018, centerLng + 0.015},               // North-East District
-                {centerLat - 0.022, centerLng + 0.010},               // South Market Zone
-                {centerLat + 0.012, centerLng - 0.025},               // West Residential Park
-                {centerLat - 0.015, centerLng - 0.018},               // South-West Industrial
-                {centerLat + 0.005, centerLng - 0.008}                // Midtown Hospital Zone
+                // Delhi NCR zones (spread across the entire metro)
+                {centerLat, centerLng},                               // Connaught Place / Central
+                {centerLat + 0.045, centerLng + 0.055},               // East Delhi / Anand Vihar
+                {centerLat - 0.065, centerLng + 0.025},               // South Delhi / Saket
+                {centerLat + 0.075, centerLng - 0.075},               // North-West / Rohini
+                {centerLat - 0.035, centerLng - 0.115},               // West / Dwarka
+                {centerLat - 0.145, centerLng - 0.165},               // Gurugram Cyber City
+                {centerLat - 0.045, centerLng + 0.155},               // Noida Sector 18
+                {centerLat + 0.035, centerLng + 0.015},               // Civil Lines / North
+                // Mumbai zones
+                {19.0760, 72.8777},                                   // Mumbai Central / BKC
+                {19.1197, 72.8464},                                   // Andheri West
+                {18.9388, 72.8354},                                   // South Mumbai / Colaba
+                // Bengaluru zones
+                {12.9716, 77.5946},                                   // Bengaluru MG Road
+                {12.9352, 77.6245},                                   // Koramangala
+                {13.0358, 77.5970},                                   // Hebbal
+                // Pune zones
+                {18.5204, 73.8567},                                   // Pune Shivajinagar
+                {18.5679, 73.9143},                                   // Viman Nagar
+                // Hyderabad zones
+                {17.3850, 78.4867},                                   // Hyderabad Central
+                {17.4435, 78.3772}                                    // HITEC City
         };
 
         Random random = new Random(42); // Deterministic seed for reproducible demo clusters
         List<Complaint> complaintsToSave = new ArrayList<>();
-        int targetTotal = properties.getSeeder().getCount();
+        int targetTotal = Math.max(properties.getSeeder().getCount(), 360);
 
         for (int i = 0; i < targetTotal; i++) {
-            // Pick a cluster center (80% clustered, 20% random scatter)
+            // Pick a cluster center (85% clustered across all city zones, 15% wider scatter)
             double lat;
             double lng;
-            if (random.nextDouble() < 0.8) {
-                int clusterIdx = random.nextInt(clusterCenters.length);
-                double[] cluster = clusterCenters[clusterIdx];
-                // Gaussian scatter within ~300m
-                lat = cluster[0] + (random.nextGaussian() * 0.0025);
-                lng = cluster[1] + (random.nextGaussian() * 0.0025);
+            int clusterIdx = random.nextInt(clusterCenters.length);
+            double[] cluster = clusterCenters[clusterIdx];
+            if (random.nextDouble() < 0.85) {
+                // Gaussian scatter within ~600m of zone center
+                lat = cluster[0] + (random.nextGaussian() * 0.005);
+                lng = cluster[1] + (random.nextGaussian() * 0.005);
             } else {
-                lat = centerLat + ((random.nextDouble() - 0.5) * 0.07);
-                lng = centerLng + ((random.nextDouble() - 0.5) * 0.07);
+                lat = cluster[0] + ((random.nextDouble() - 0.5) * 0.04);
+                lng = cluster[1] + ((random.nextDouble() - 0.5) * 0.04);
             }
 
             // Pick Category

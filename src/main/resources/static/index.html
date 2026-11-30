@@ -23,6 +23,7 @@
         <nav class="nav-links">
             <a href="/" class="nav-link active">🗺️ Live Map</a>
             <a href="/report.html" class="nav-link">📢 Report Issue</a>
+            <a href="/ui" class="nav-link">☕ Java UI</a>
             <div id="nav-user-container" style="display: flex; align-items: center; gap: 0.75rem;">
                 <!-- Populated dynamically by api.js -->
             </div>
@@ -33,11 +34,27 @@
     <main class="map-layout">
 
         <!-- Controls Filter Overlay -->
-        <div class="map-controls-bar">
+        <div class="map-controls-bar" style="flex-wrap: wrap; max-width: calc(100vw - 420px);">
             <div class="view-mode-toggle">
                 <button id="toggle-heat" class="toggle-btn active" title="Heatmap Density View">🔥 Heatmap</button>
                 <button id="toggle-markers" class="toggle-btn" title="Individual Incident Markers">📍 Markers</button>
+                <button id="toggle-both" class="toggle-btn" title="Heatmap + Markers Overlay">✨ Both</button>
             </div>
+
+            <select id="filter-region" class="map-control-select" title="Jump to City / Region">
+                <option value="all">🇮🇳 All Cities Overview</option>
+                <option value="delhi" selected>📍 Delhi NCR (8 Zones)</option>
+                <option value="mumbai">📍 Mumbai</option>
+                <option value="bengaluru">📍 Bengaluru</option>
+                <option value="pune">📍 Pune</option>
+                <option value="hyderabad">📍 Hyderabad</option>
+            </select>
+
+            <select id="map-theme" class="map-control-select" title="Map Style">
+                <option value="dark" selected>🌙 Dark Command</option>
+                <option value="street">🗺️ Street Map</option>
+                <option value="satellite">🛰️ Satellite</option>
+            </select>
 
             <select id="filter-category" class="map-control-select">
                 <option value="">All Categories</option>
@@ -52,14 +69,29 @@
                 <option value="">All Time</option>
                 <option value="1">Past 24 Hours</option>
                 <option value="7">Past 7 Days</option>
-                <option value="14" selected>Past 14 Days</option>
-                <option value="30">Past 30 Days</option>
+                <option value="14">Past 14 Days</option>
+                <option value="30" selected>Past 30 Days</option>
             </select>
 
-            <input type="text" id="filter-search" class="map-control-select" placeholder="🔍 Search issues..." style="min-width: 170px;" />
+            <input type="text" id="filter-search" class="map-control-select" placeholder="🔍 Search issues..." style="min-width: 150px;" />
 
-            <button id="btn-refresh" class="btn btn-secondary btn-sm" title="Reload Heatmap Data">🔄 Refresh</button>
-            <a href="/api/v1/export/complaints.csv" class="btn btn-secondary btn-sm" title="Download CSV" style="text-decoration: none;">📥 Export CSV</a>
+            <button id="btn-simulate" class="btn btn-primary btn-sm" title="Simulate a live geotagged emergency report">⚡ Simulate Live</button>
+            <button id="btn-refresh" class="btn btn-secondary btn-sm" title="Reload Heatmap Data">🔄</button>
+            <a href="/api/v1/export/complaints.csv" class="btn btn-secondary btn-sm" title="Download CSV" style="text-decoration: none;">📥 CSV</a>
+        </div>
+
+        <!-- Floating Live Stats & Heatmap Legend -->
+        <div id="map-hud" style="position: absolute; bottom: 1.25rem; left: 1.25rem; z-index: 500; background: rgba(15, 23, 42, 0.88); backdrop-filter: blur(12px); border: 1px solid var(--border-color); border-radius: 12px; padding: 0.75rem 1rem; box-shadow: var(--shadow-md); display: flex; flex-direction: column; gap: 0.5rem; min-width: 260px;">
+            <div style="display: flex; justify-content: space-between; gap: 1rem; font-size: 0.8rem;">
+                <div><span style="color: var(--text-muted);">Incidents:</span> <strong id="hud-total">--</strong></div>
+                <div><span style="color: var(--text-muted);">Active:</span> <strong id="hud-active" style="color: #f59e0b;">--</strong></div>
+                <div><span style="color: var(--text-muted);">Resolved:</span> <strong id="hud-rate" style="color: #10b981;">--%</strong></div>
+            </div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.72rem; color: var(--text-muted);">
+                <span>Low</span>
+                <div style="flex: 1; height: 7px; border-radius: 9999px; background: linear-gradient(90deg, #3b82f6, #10b981, #f59e0b, #f97316, #ef4444);"></div>
+                <span>Critical</span>
+            </div>
         </div>
 
         <!-- Leaflet Map Canvas -->
@@ -150,32 +182,76 @@
 
     <script>
         let map;
+        let baseTileLayer;
         let heatLayer;
         let markersLayer;
-        let activeViewMode = 'heat'; // 'heat' or 'markers'
+        let hotspotRingsLayer;
+        let activeViewMode = 'heat'; // 'heat', 'markers', or 'both'
         let currentComplaintId = null;
+
+        const TILE_LAYERS = {
+            dark: {
+                url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+                attr: '&copy; OpenStreetMap &copy; CARTO'
+            },
+            street: {
+                url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attr: '&copy; OpenStreetMap contributors'
+            },
+            satellite: {
+                url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+                attr: '&copy; Esri'
+            }
+        };
+
+        const REGIONS = {
+            all:       { lat: 22.5937, lng: 78.9629, zoom: 5 },
+            delhi:     { lat: 28.6139, lng: 77.2090, zoom: 11 },
+            mumbai:    { lat: 19.0760, lng: 72.8777, zoom: 12 },
+            bengaluru: { lat: 12.9716, lng: 77.5946, zoom: 12 },
+            pune:      { lat: 18.5204, lng: 73.8567, zoom: 12 },
+            hyderabad: { lat: 17.3850, lng: 78.4867, zoom: 12 }
+        };
 
         // Initialize Map
         function initMap() {
-            // Center on New Delhi, India
-            map = L.map('map', { zoomControl: false }).setView([28.6139, 77.2090], 12);
+            const def = REGIONS.delhi;
+            map = L.map('map', { zoomControl: false }).setView([def.lat, def.lng], def.zoom);
             L.control.zoom({ position: 'bottomright' }).addTo(map);
 
-            // Standard Open-Source OpenStreetMap Tiles (No API Key Required)
-            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-                maxZoom: 19
-            }).addTo(map);
+            setMapTheme('dark');
 
-            markersLayer = L.layerGroup().addTo(map);
+            hotspotRingsLayer = L.layerGroup().addTo(map);
+            markersLayer = L.layerGroup();
 
             loadData();
+            loadHudStats();
 
             // Handle panel toggle
             const sidePanel = document.getElementById('side-panel');
             document.getElementById('panel-toggle-btn').addEventListener('click', () => {
                 sidePanel.style.display = sidePanel.style.display === 'none' ? 'flex' : 'none';
             });
+        }
+
+        function setMapTheme(themeKey) {
+            const cfg = TILE_LAYERS[themeKey] || TILE_LAYERS.dark;
+            if (baseTileLayer) map.removeLayer(baseTileLayer);
+            baseTileLayer = L.tileLayer(cfg.url, { attribution: cfg.attr, maxZoom: 19 }).addTo(map);
+        }
+
+        async function loadHudStats() {
+            try {
+                const stats = await apiFetch('/heatmap/stats');
+                document.getElementById('hud-total').innerText = stats.totalComplaints ?? 0;
+                document.getElementById('hud-active').innerText = stats.activeComplaints ?? 0;
+                const rate = stats.totalComplaints > 0
+                    ? Math.round((stats.resolvedComplaints / stats.totalComplaints) * 100)
+                    : 0;
+                document.getElementById('hud-rate').innerText = rate + '%';
+            } catch (e) {
+                // Ignore HUD stats errors
+            }
         }
 
         async function loadData() {
@@ -194,6 +270,7 @@
                 // 2. Load Hotspots
                 const hotspots = await apiFetch(`/heatmap/hotspots?${params.toString()}`);
                 renderHotspots(hotspots);
+                renderHotspotRings(hotspots);
 
                 // 3. Load Markers (convert days to startDate for /complaints)
                 const markerParams = new URLSearchParams();
@@ -202,11 +279,30 @@
                     const since = new Date(Date.now() - Number(days) * 86400000).toISOString();
                     markerParams.append('startDate', since);
                 }
-                const complaintsPage = await apiFetch(`/complaints?${markerParams.toString()}&size=100`);
+                const complaintsPage = await apiFetch(`/complaints?${markerParams.toString()}&size=300`);
                 renderMarkers(complaintsPage.content || []);
             } catch (err) {
                 showToast('Failed to load map data: ' + err.message, 'error');
             }
+        }
+
+        function renderHotspotRings(hotspots) {
+            if (!hotspotRingsLayer) return;
+            hotspotRingsLayer.clearLayers();
+            (hotspots || []).slice(0, 20).forEach(h => {
+                const color = h.averageSeverity >= 70 ? '#ef4444' : h.averageSeverity >= 45 ? '#f97316' : '#f59e0b';
+                const ring = L.circle([h.centroidLat, h.centroidLng], {
+                    radius: 320,
+                    color: color,
+                    weight: 1.5,
+                    dashArray: '4 4',
+                    fillColor: color,
+                    fillOpacity: 0.08
+                });
+                ring.bindTooltip(`${h.dominantCategory} • ${h.count} incidents (Avg Sev ${Math.round(h.averageSeverity)})`);
+                ring.on('click', () => flyToHotspot(h.centroidLat, h.centroidLng));
+                hotspotRingsLayer.addLayer(ring);
+            });
         }
 
         function renderHeatmap(points) {
@@ -218,7 +314,7 @@
                 if (typeof L.heatLayer === 'function') {
                     // Leaflet.heat expects [lat, lng, intensity]
                     heatLayer = L.heatLayer(points, {
-                        radius: 28,
+                        radius: 26,
                         blur: 18,
                         maxZoom: 17,
                         max: 1.0,
@@ -244,13 +340,8 @@
                     }));
                 }
 
-                if (activeViewMode === 'heat') {
+                if (activeViewMode === 'heat' || activeViewMode === 'both') {
                     heatLayer.addTo(map);
-                }
-
-                // If first load and has points, pan map to first point
-                if (points.length > 0 && points[0].length >= 2) {
-                    map.panTo([points[0][0], points[0][1]]);
                 }
             }
         }
@@ -278,8 +369,10 @@
                 }
             });
 
-            if (activeViewMode !== 'markers') {
+            if (activeViewMode !== 'markers' && activeViewMode !== 'both') {
                 map.removeLayer(markersLayer);
+            } else {
+                markersLayer.addTo(map);
             }
         }
 
@@ -457,20 +550,81 @@
         });
 
         // View Mode Toggles
-        document.getElementById('toggle-heat').addEventListener('click', () => {
-            activeViewMode = 'heat';
-            document.getElementById('toggle-heat').classList.add('active');
-            document.getElementById('toggle-markers').classList.remove('active');
-            if (markersLayer) map.removeLayer(markersLayer);
-            if (heatLayer) heatLayer.addTo(map);
+        function setViewMode(mode) {
+            activeViewMode = mode;
+            ['heat', 'markers', 'both'].forEach(m => {
+                document.getElementById(`toggle-${m}`).classList.toggle('active', m === mode);
+            });
+            if (heatLayer) {
+                if (mode === 'heat' || mode === 'both') heatLayer.addTo(map);
+                else map.removeLayer(heatLayer);
+            }
+            if (markersLayer) {
+                if (mode === 'markers' || mode === 'both') markersLayer.addTo(map);
+                else map.removeLayer(markersLayer);
+            }
+        }
+
+        document.getElementById('toggle-heat').addEventListener('click', () => setViewMode('heat'));
+        document.getElementById('toggle-markers').addEventListener('click', () => setViewMode('markers'));
+        document.getElementById('toggle-both').addEventListener('click', () => setViewMode('both'));
+
+        // Region Jumper & Map Theme
+        document.getElementById('filter-region').addEventListener('change', (e) => {
+            const reg = REGIONS[e.target.value];
+            if (reg) {
+                map.flyTo([reg.lat, reg.lng], reg.zoom, { animate: true, duration: 1.1 });
+            }
         });
 
-        document.getElementById('toggle-markers').addEventListener('click', () => {
-            activeViewMode = 'markers';
-            document.getElementById('toggle-markers').classList.add('active');
-            document.getElementById('toggle-heat').classList.remove('active');
-            if (heatLayer) map.removeLayer(heatLayer);
-            if (markersLayer) markersLayer.addTo(map);
+        document.getElementById('map-theme').addEventListener('change', (e) => {
+            setMapTheme(e.target.value);
+        });
+
+        // Simulate Live Emergency Incident (WOW Demo Feature)
+        document.getElementById('btn-simulate').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-simulate');
+            btn.disabled = true;
+            btn.innerText = '⏳ Filing...';
+            try {
+                if (!isAuthenticated()) {
+                    const auth = await apiFetch('/auth/login', {
+                        method: 'POST',
+                        body: JSON.stringify({ email: 'citizen.demo@civicheat.local', password: 'Password123!' })
+                    });
+                    setAuth(auth.token, auth.user);
+                    setupNavbar();
+                }
+                const center = map.getCenter();
+                const jitterLat = center.lat + (Math.random() - 0.5) * 0.015;
+                const jitterLng = center.lng + (Math.random() - 0.5) * 0.015;
+                const samples = [
+                    { title: 'Live Emergency Water Main Burst', desc: 'High pressure pipeline rupture flooding main intersection near hospital', cat: 'WATER_LEAK' },
+                    { title: 'Live Critical Sinkhole & Pothole Hazard', desc: 'Dangerous collapsed asphalt crater blocking morning traffic lane', cat: 'POTHOLE' },
+                    { title: 'Live Sparking Streetlight Pole', desc: 'Exposed electrical wiring hazard near school pedestrian crossing', cat: 'STREETLIGHT' }
+                ];
+                const pick = samples[Math.floor(Math.random() * samples.length)];
+                const payload = {
+                    title: pick.title + ' #' + Math.floor(100 + Math.random() * 900),
+                    description: pick.desc,
+                    category: pick.cat,
+                    latitude: Number(jitterLat.toFixed(6)),
+                    longitude: Number(jitterLng.toFixed(6)),
+                    address: 'Live Demo Sector'
+                };
+                const formData = new FormData();
+                formData.append('complaint', new Blob([JSON.stringify(payload)], { type: 'application/json' }));
+
+                const created = await apiFetch('/complaints', { method: 'POST', body: formData });
+                showToast(`⚡ Live Incident Routed to ${created.departmentName} (Severity ${created.severityScore})`, 'success');
+                await Promise.all([loadData(), loadHudStats()]);
+                map.flyTo([payload.latitude, payload.longitude], Math.max(map.getZoom(), 14), { animate: true, duration: 0.9 });
+            } catch (err) {
+                showToast('Simulation failed: ' + err.message, 'error');
+            } finally {
+                btn.disabled = false;
+                btn.innerText = '⚡ Simulate Live';
+            }
         });
 
         // Filters Change

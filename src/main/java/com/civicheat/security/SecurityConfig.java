@@ -76,7 +76,15 @@ public class SecurityConfig {
                                 "/swagger-ui.html",
                                 "/swagger-ui/**",
                                 "/api-docs/**",
-                                "/v3/api-docs/**"
+                                "/v3/api-docs/**",
+                                "/ui",
+                                "/ui/**",
+                                "/VAADIN/**",
+                                "/vaadinServlet/**",
+                                "/frontend/**",
+                                "/themes/**",
+                                "/sw.js",
+                                "/offline.html"
                         ).permitAll()
 
                         // Public Auth Endpoints
