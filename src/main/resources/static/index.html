@@ -11,6 +11,11 @@
     <!-- Leaflet CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
     <link rel="stylesheet" href="/css/style.css">
+    <style>
+        .dark-tiles .leaflet-tile-pane {
+            filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(92%);
+        }
+    </style>
 </head>
 <body>
 
@@ -191,16 +196,19 @@
 
         const TILE_LAYERS = {
             dark: {
-                url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-                attr: '&copy; OpenStreetMap &copy; CARTO'
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attr: '&copy; OpenStreetMap contributors',
+                darkFilter: true
             },
             street: {
-                url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-                attr: '&copy; OpenStreetMap contributors'
+                url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                attr: '&copy; OpenStreetMap contributors',
+                darkFilter: false
             },
             satellite: {
                 url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-                attr: '&copy; Esri'
+                attr: '&copy; Esri',
+                darkFilter: false
             }
         };
 
@@ -238,6 +246,8 @@
             const cfg = TILE_LAYERS[themeKey] || TILE_LAYERS.dark;
             if (baseTileLayer) map.removeLayer(baseTileLayer);
             baseTileLayer = L.tileLayer(cfg.url, { attribution: cfg.attr, maxZoom: 19 }).addTo(map);
+            const mapEl = document.getElementById('map');
+            if (mapEl) mapEl.classList.toggle('dark-tiles', !!cfg.darkFilter);
         }
 
         async function loadHudStats() {
