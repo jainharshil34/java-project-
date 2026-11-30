@@ -165,6 +165,7 @@
                 authSubtitle.innerText = 'Incident triage, department queues, and municipal analytics';
                 quickFillButtons.innerHTML = `
                     <button type="button" class="btn btn-secondary btn-sm" onclick="fillLogin('admin@civicheat.gov', 'Admin@123')">🔑 Admin</button>
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="fillLogin('officer@civicheat.gov', 'Officer@123')">👮 Officer</button>
                 `;
             } else if (activeTab === tabRegister) {
                 loginForm.style.display = 'none';

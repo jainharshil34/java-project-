@@ -111,6 +111,18 @@ public class DevDataSeeder implements CommandLineRunner {
         // 2. Fetch or create departments
         Map<IssueCategory, Department> deptMap = getOrCreateDepartments();
 
+        // 2b. Ensure Demo Department Officer
+        if (!userRepository.existsByEmail("officer@civicheat.gov")) {
+            userRepository.save(User.builder()
+                    .email("officer@civicheat.gov")
+                    .password(passwordEncoder.encode("Officer@123"))
+                    .fullName("Officer Roads Demo")
+                    .phone("+1-555-0188")
+                    .role(Role.OFFICER)
+                    .department(deptMap.get(IssueCategory.POTHOLE))
+                    .build());
+        }
+
         // 3. Define multi-zone & multi-city cluster centers so the heatmap covers wide regions
         double centerLat = properties.getSeeder().getCenterLat();
         double centerLng = properties.getSeeder().getCenterLng();
