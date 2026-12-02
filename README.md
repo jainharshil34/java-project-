@@ -31,7 +31,11 @@ An enterprise-grade, geospatial municipal issue reporting, automated deduplicati
 - 🗺️ **Grid Hotspot Clustering & Heatmap**: Aggregates spatial incidents into uniform grid cells to calculate centroids, dominant categories, and heat intensities for Leaflet.heat rendering.
 - 🔐 **Role-Based Access Control (RBAC)**: Stateless JWT authentication supporting `CITIZEN`, `OFFICER`, and `ADMIN` personas with strict status lifecycle transitions.
 - 🛡️ **Hardened Architecture**: Request ID correlation via MDC filter, sliding-window rate limiting (HTTP 429), path traversal defense, and Spring Boot Actuator metrics.
-- 🧪 **Realistic Dev Data Seeder**: Pre-seeds ~300 realistic civic incidents across city corridors under the `dev` profile.
+- 💬 **Community Discussion & Official Responses**: Citizens and municipal staff can post comments on any complaint; `OFFICER` and `ADMIN` replies are highlighted as official responses.
+- 🔔 **In-App Notifications**: Real-time notification bell in the navbar alerts reporters when statuses change or new comments are posted.
+- 🔍 **Full-Text Search, CSV Export & Analytics API**: Keyword search across titles/descriptions, one-click CSV export, and dedicated analytics endpoints for resolution rates, turnaround times, and daily trends.
+- ☕ **100% Pure Java UI (Vaadin Flow)**: Dedicated server-side Java UI at `/ui` alongside the interactive Leaflet map at `/`.
+- 🧪 **Multi-City Demo Seeder & Live Simulator**: Pre-seeds **360** realistic civic incidents across **18 zones in 5 cities** (Delhi NCR, Mumbai, Bengaluru, Pune, Hyderabad) with Dark/Street/Satellite map themes, hotspot rings, and a 1-click **⚡ Simulate Live** demo button.
 
 ---
 
@@ -131,6 +135,7 @@ Where:
 | **Spatial ORM** | Hibernate Spatial + JTS | 6.5.3 / 1.19.0 |
 | **Database Migrations** | Flyway Core | 10.10.0 |
 | **API Documentation** | SpringDoc OpenAPI (Swagger UI) | 2.6.0 |
+| **Pure Java UI** | Vaadin Flow | 24.5.0 |
 | **Frontend UI** | HTML5, Vanilla CSS3, JavaScript (ES6+) | Modern Web |
 | **Map & Heatmap** | Leaflet.js + Leaflet.heat | 1.9.4 / 0.2.0 |
 | **Charts & Metrics** | Chart.js | 4.4.1 |
@@ -151,8 +156,8 @@ Where:
 
 1. Clone the repository:
    ```bash
-   git clone https://github.com/your-org/civic-issue-heatmap.git
-   cd civic-issue-heatmap
+   git clone https://github.com/jainharshil34/java-project-.git
+   cd java-project-
    ```
 
 2. Build and launch all services:
@@ -188,12 +193,30 @@ Where:
 
 ---
 
-## 🔑 Default Credentials (Dev Profile)
+### Option C: Quick Local Run (No Docker Required — H2 In-Memory DB)
 
-| Persona | Email | Password | Role |
-| :--- | :--- | :--- | :--- |
-| **System Administrator** | `admin@civicheat.gov` | `Admin@123` | `ADMIN` |
-| **Demo Citizen** | Self-register at `/login.html` | *Custom* | `CITIZEN` |
+1. Run with the `local` profile (automatically seeds 360 multi-city complaints and all 3 demo accounts):
+   ```bash
+   mvn spring-boot:run -Dspring-boot.run.profiles=local
+   ```
+
+2. Open in your browser (default port `8081`):
+   - 🗺️ **Live Heatmap & Map**: [http://localhost:8081](http://localhost:8081)
+   - ☕ **Pure Java UI (Vaadin Flow)**: [http://localhost:8081/ui](http://localhost:8081/ui)
+   - 📝 **Report Issue**: [http://localhost:8081/report.html](http://localhost:8081/report.html)
+   - 📊 **Officer & Admin Dashboard**: [http://localhost:8081/dashboard.html](http://localhost:8081/dashboard.html)
+   - 🔐 **Login Portal**: [http://localhost:8081/login.html](http://localhost:8081/login.html)
+   - 📖 **Swagger API Docs**: [http://localhost:8081/swagger-ui.html](http://localhost:8081/swagger-ui.html)
+
+---
+
+## 🔑 Default Credentials (Dev / Local Profiles)
+
+| Persona | Portal Tab | Email | Password | Role |
+| :--- | :--- | :--- | :--- | :--- |
+| **System Administrator** | Dept / Admin | `admin@civicheat.gov` | `Admin@123` | `ADMIN` |
+| **Department Officer** | Dept / Admin | `officer@civicheat.gov` | `Officer@123` | `OFFICER` |
+| **Demo Citizen** | Citizen Login | `citizen.demo@civicheat.local` | `Password123!` | `CITIZEN` |
 
 ---
 
@@ -254,6 +277,31 @@ Where:
 | Method | Endpoint | Access | Description |
 | :--- | :--- | :--- | :--- |
 | `GET` | `/api/v1/files/{filename}` | Public | Stream or download uploaded image attachment |
+
+### Comments (`/api/v1/complaints/{complaintId}/comments`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/complaints/{complaintId}/comments` | Public | Fetch paginated discussion comments |
+| `POST` | `/api/v1/complaints/{complaintId}/comments` | Authenticated | Post a comment (auto-marks `isOfficial` for Staff/Admin) |
+| `DELETE` | `/api/v1/complaints/{complaintId}/comments/{commentId}` | Author / Admin | Soft-delete a comment |
+
+### Notifications (`/api/v1/notifications`)
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/notifications` | Authenticated | Fetch paginated user notifications |
+| `GET` | `/api/v1/notifications/unread-count` | Authenticated | Get unread notification count |
+| `POST` | `/api/v1/notifications/mark-all-read` | Authenticated | Mark all notifications as read |
+
+### Search, Export & Analytics
+| Method | Endpoint | Access | Description |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/search/complaints?q=...` | Public | Full-text keyword search across titles and descriptions |
+| `GET` | `/api/v1/export/complaints.csv` | Public | Download filtered complaints as CSV |
+| `GET` | `/api/v1/analytics/resolution-rate` | Public | Overall and per-category resolution rate % |
+| `GET` | `/api/v1/analytics/avg-resolution-time` | Public | Average resolution time in hours |
+| `GET` | `/api/v1/analytics/daily-trend?days=14` | Public | Daily complaint submission trend |
+| `GET` | `/api/v1/analytics/status-breakdown` | Public | Complaint counts grouped by status |
+| `GET` | `/api/v1/analytics/severity-breakdown` | Public | Complaint counts grouped by severity level |
 
 ---
 
