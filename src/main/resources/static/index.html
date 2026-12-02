@@ -290,7 +290,7 @@
                     const since = new Date(Date.now() - Number(days) * 86400000).toISOString();
                     markerParams.append('startDate', since);
                 }
-                const complaintsPage = await apiFetch(`/complaints?${markerParams.toString()}&size=300`);
+                const complaintsPage = await apiFetch(`/complaints?${markerParams.toString()}&size=1000`);
                 renderMarkers(complaintsPage.content || []);
             } catch (err) {
                 showToast('Failed to load map data: ' + err.message, 'error');
@@ -316,10 +316,27 @@
             });
         }
 
+        const CATEGORY_GRADIENTS = {
+            POTHOLE:     { 0.2: '#fb923c', 0.5: '#f97316', 0.8: '#ef4444', 1.0: '#b91c1c' },
+            GARBAGE:     { 0.2: '#4ade80', 0.5: '#22c55e', 0.8: '#eab308', 1.0: '#ca8a04' },
+            STREETLIGHT: { 0.2: '#fde047', 0.5: '#facc15', 0.8: '#f59e0b', 1.0: '#ea580c' },
+            WATER_LEAK:  { 0.2: '#67e8f9', 0.5: '#06b6d4', 0.8: '#3b82f6', 1.0: '#1d4ed8' },
+            NOISE:       { 0.2: '#e879f9', 0.5: '#c084fc', 0.8: '#a855f7', 1.0: '#7e22ce' }
+        };
+
         function renderHeatmap(points) {
             if (heatLayer) {
                 map.removeLayer(heatLayer);
             }
+
+            const activeCategory = document.getElementById('filter-category').value;
+            const gradient = CATEGORY_GRADIENTS[activeCategory] || {
+                0.2: '#3b82f6',
+                0.4: '#10b981',
+                0.6: '#f59e0b',
+                0.8: '#f97316',
+                1.0: '#ef4444'
+            };
 
             if (points && points.length > 0) {
                 if (typeof L.heatLayer === 'function') {
@@ -330,13 +347,7 @@
                         minOpacity: 0.45,
                         maxZoom: 17,
                         max: 0.65,
-                        gradient: {
-                            0.2: '#3b82f6',
-                            0.4: '#10b981',
-                            0.6: '#f59e0b',
-                            0.8: '#f97316',
-                            1.0: '#ef4444'
-                        }
+                        gradient: gradient
                     });
                 } else {
                     // Fallback radial heat circles if heat plugin is unavailable

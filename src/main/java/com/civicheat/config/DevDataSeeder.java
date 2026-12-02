@@ -155,26 +155,26 @@ public class DevDataSeeder implements CommandLineRunner {
 
         Random random = new Random(42); // Deterministic seed for reproducible demo clusters
         List<Complaint> complaintsToSave = new ArrayList<>();
-        int targetTotal = Math.max(properties.getSeeder().getCount(), 360);
+        int targetTotal = Math.max(properties.getSeeder().getCount(), 1000);
 
         for (int i = 0; i < targetTotal; i++) {
-            // Pick a cluster center (85% clustered across all city zones, 15% wider scatter)
+            // Cycle through all categories evenly so every category has dense multi-city heatmaps
+            IssueCategory category = IssueCategory.values()[i % IssueCategory.values().length];
+            Department department = deptMap.getOrDefault(category, deptMap.get(IssueCategory.POTHOLE));
+
+            // Pick a cluster center (90% tightly clustered into vivid hotspots, 10% wider scatter)
             double lat;
             double lng;
             int clusterIdx = random.nextInt(clusterCenters.length);
             double[] cluster = clusterCenters[clusterIdx];
-            if (random.nextDouble() < 0.85) {
-                // Gaussian scatter within ~600m of zone center
-                lat = cluster[0] + (random.nextGaussian() * 0.005);
-                lng = cluster[1] + (random.nextGaussian() * 0.005);
+            if (random.nextDouble() < 0.90) {
+                // Gaussian scatter within ~500m of zone center
+                lat = cluster[0] + (random.nextGaussian() * 0.0045);
+                lng = cluster[1] + (random.nextGaussian() * 0.0045);
             } else {
-                lat = cluster[0] + ((random.nextDouble() - 0.5) * 0.04);
-                lng = cluster[1] + ((random.nextDouble() - 0.5) * 0.04);
+                lat = cluster[0] + ((random.nextDouble() - 0.5) * 0.05);
+                lng = cluster[1] + ((random.nextDouble() - 0.5) * 0.05);
             }
-
-            // Pick Category
-            IssueCategory category = IssueCategory.values()[random.nextInt(IssueCategory.values().length)];
-            Department department = deptMap.getOrDefault(category, deptMap.get(IssueCategory.POTHOLE));
 
             String title = pickTitle(category, random);
             String desc = title + " reported by citizen. Emergency hazard identified near pedestrian area requiring urgent municipal inspection.";
