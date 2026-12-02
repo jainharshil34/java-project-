@@ -8,8 +8,8 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Leaflet CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+    <!-- Leaflet CSS (Local) -->
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
     <link rel="stylesheet" href="/css/style.css">
     <style>
         .dark-tiles .leaflet-tile-pane {
@@ -181,7 +181,7 @@
     </div>
 
     <!-- Leaflet JS & Local Leaflet.heat Plugin -->
-    <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="/vendor/leaflet/leaflet.js"></script>
     <script src="/js/leaflet-heat.js"></script>
     <script src="/js/api.js"></script>
 
@@ -232,6 +232,7 @@
             hotspotRingsLayer = L.layerGroup().addTo(map);
             markersLayer = L.layerGroup();
 
+            setTimeout(() => map.invalidateSize(), 150);
             loadData();
             loadHudStats();
 
@@ -324,10 +325,11 @@
                 if (typeof L.heatLayer === 'function') {
                     // Leaflet.heat expects [lat, lng, intensity]
                     heatLayer = L.heatLayer(points, {
-                        radius: 26,
-                        blur: 18,
+                        radius: 32,
+                        blur: 20,
+                        minOpacity: 0.45,
                         maxZoom: 17,
-                        max: 1.0,
+                        max: 0.65,
                         gradient: {
                             0.2: '#3b82f6',
                             0.4: '#10b981',
@@ -644,7 +646,8 @@
             if (e.key === 'Enter') {
                 const q = e.target.value.trim();
                 if (!q) {
-                    loadData();
+                    setTimeout(() => map.invalidateSize(), 150);
+            loadData();
                     return;
                 }
                 try {
@@ -663,6 +666,7 @@
             }
         });
         document.getElementById('btn-refresh').addEventListener('click', () => {
+            setTimeout(() => map.invalidateSize(), 150);
             loadData();
             showToast('Heatmap data refreshed', 'info');
         });
